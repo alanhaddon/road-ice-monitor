@@ -44,7 +44,7 @@ Using the Freenove T-cobbler, the pins are labelled GPIO17, GPIO27 and GPIO22. T
 ## 2. Set up the webcam and console
 
 - Plug the onn webcam into a USB port. It shows up as `/dev/video0` (check with `ls /dev/video*`).
-- Mount the webcam **fixed**, square to the console, 15–30 cm away, so the LCD fills most of the picture. Tape or clamp both down. If either one moves, the crop boxes stop matching.
+- Mount the webcam **fixed**, square to the console, 15–30 cm away, so the LCD fills most of the picture. Tape or clamp both down. If either one moves, the digit boxes stop matching.
 - Make sure there's steady light on the LCD with no glare. At night, put a small lamp or LED nearby that stays on. The console backlight usually times out.
 - Set the console to **°F** and **inHg** (or set `"pressure_units": "hPa"` in config.json). Set the console's relative pressure to match the local altimeter setting (Stevens Point or Mosinee airport) so it matches the training data.
 
@@ -63,35 +63,26 @@ The self-test should print about: `green 42.4%, red 40.2%, warmup 0.8%, yellow 1
 
 ## 4. Calibrate the number reading
 
-```bash
-python3 console_reader.py --snapshot
-```
-
-Open `data/snapshot.jpg` on the Pi (double-click it in the file manager). For each number, find the box around **just the digits**: x and y of the top-left corner, then width and height in pixels. Any image viewer that shows the cursor position works, as does GIMP. Put the boxes in `config.json`:
-
-```json
-"air_temp_f":   {"crop": [x, y, width, height], ...},
-"humidity_pct": {"crop": [x, y, width, height], ...},
-"pressure":     {"crop": [x, y, width, height], ...}
-```
-
-Then test:
+`config.json` already holds boxes calibrated on 2026-12-06 with the onn webcam at 1920x1080: one box per digit (`digit_boxes`) for temperature (minus sign + 2 digits), humidity (2 digits) and pressure (4 digits, read as 2959 → 29.59). If the webcam and console sit exactly as they did then, first just test:
 
 ```bash
 python3 console_reader.py --test
 ```
 
-It also saves `data/boxes.jpg` with your boxes drawn in red, so you can check where they sit. Compare the printed values with the console. If one is wrong, look at `data/debug_<name>.png`:
-- Digits broken into pieces: lower `"threshold"` (try 40), or add `"dilation"` to `"commands"`.
-- Segments merging together: raise the threshold (try 60), or add `"erosion"`.
-- Extra marks around the digits: tighten the crop box.
-- If the console shows dark digits on a light background, the defaults are right. For light digits on a dark background, add `"invert"` to `"commands"`.
+It prints the three numbers and saves `data/boxes.jpg` (boxes drawn in red) and `data/debug_<name>.png`. If all three match the console, you're done. Run it a few more times to be sure.
 
-Repeat until all three numbers read correctly a few times in a row. Readings outside sensible ranges, or that jump too much in 5 minutes, are thrown out automatically.
+**If a number is wrong or FAILED** (the camera moved, or the Pi's picture is framed differently):
 
-**No ssocr?** If ssocr isn't installed, or you set `"ocr": "builtin"` in config.json, a built-in reader (`segment_reader.py`) is used instead. In that reader, set `"threshold"` (0–100) or `"invert": true` per reading, and `"slant"` (for example 0.18) if the auto-straightening of italic LCD digits picks wrong.
+1. `python3 console_reader.py --snapshot` and open `data/snapshot.jpg` (double-click it in the file manager; GIMP shows the cursor's x,y at the bottom).
+2. For each digit position, note a box `[x, y, width, height]` around that one digit, tight to its segments. List them left to right in `digit_boxes`. For temperature, the first box is the small minus bar to the left of the digits.
+3. Run `python3 console_reader.py --test` again and look at `data/boxes.jpg`.
+4. If a digit reads `?`, nudge its box so the whole digit is inside (italic digits lean right at the top). `"level"` (0.3–0.7, default 0.5) sets how dark a segment must be to count as on.
 
-**Testing on a Windows PC first:** `pip install opencv-python`, then run the same `console_reader.py --snapshot` / `--test` commands with `python` instead of `python3`. Photos come from OpenCV (camera `"index"`: 0, 1, ... in config.json) and digits from the built-in reader. Crop boxes found on the PC only carry over if the camera and console stay in the same position.
+Readings outside sensible ranges, or that jump too much in 5 minutes, are thrown out automatically, so a misread never reaches the model.
+
+**Other options:** delete `digit_boxes` from a reading to use `ssocr` (or the built-in whole-number reader) on its `crop` box instead.
+
+**Testing on a Windows PC first:** `pip install opencv-python`, set the camera `"index"` (the onn webcam was 1 on Alan's laptop), and run the same commands with `python` instead of `python3`.
 
 ## 5. Run it
 

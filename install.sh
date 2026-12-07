@@ -3,9 +3,9 @@
 # Run from inside the road-ice-monitor folder:   bash install.sh
 set -e
 cd "$(dirname "$0")"
-echo "Installing fswebcam (webcam photos), ssocr (seven-segment OCR) and gpiozero (LEDs)..."
+echo "Installing fswebcam (webcam photos), ssocr, numpy + Pillow (digit reading) and gpiozero (LEDs)..."
 sudo apt-get update
-sudo apt-get install -y fswebcam ssocr python3-gpiozero
+sudo apt-get install -y fswebcam ssocr python3-gpiozero python3-numpy python3-pil
 sudo usermod -aG video,gpio "$USER" || true
 mkdir -p data
 
@@ -17,6 +17,6 @@ sed "s#__DIR__#$(pwd)#g; s#__USER__#$USER#g" ice-monitor.service | sudo tee /etc
 sudo systemctl daemon-reload
 echo
 echo "Done. Next steps (see README.md):"
-echo "  1. python3 console_reader.py --snapshot   and set the crop boxes in config.json"
-echo "  2. python3 console_reader.py --test       until all three numbers read correctly"
+echo "  1. python3 console_reader.py --test   (check all three numbers match the console)"
+echo "  2. if not: --snapshot, then fix digit_boxes in config.json (see README)"
 echo "  3. sudo systemctl enable --now ice-monitor   to start it now and on every boot"
