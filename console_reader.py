@@ -36,14 +36,19 @@ def take_photo(cfg, path=SNAP):
     os.makedirs(DATA, exist_ok=True)
     if cam.get("method", "auto") == "opencv" or not shutil.which("fswebcam"):
         import cv2
-        backend = cv2.CAP_DSHOW if os.name == "nt" else cv2.CAP_ANY
-        cap = cv2.VideoCapture(int(cam.get("index", 0)), backend)
+        backends = [cv2.CAP_DSHOW, cv2.CAP_MSMF] if os.name == "nt" else [cv2.CAP_ANY]
         w, h = (int(v) for v in cam["resolution"].split("x"))
-        cap.set(cv2.CAP_PROP_FRAME_WIDTH, w); cap.set(cv2.CAP_PROP_FRAME_HEIGHT, h)
         ok, frame = False, None
-        for _ in range(int(cam.get("skip_frames", 20)) + 1):   # let exposure settle
-            ok, frame = cap.read()
-        cap.release()
+        for backend in backends:          # Windows: DirectShow sometimes can't open it; Media Foundation can
+            cap = cv2.VideoCapture(int(cam.get("index", 0)), backend)
+            if not cap.isOpened():
+                continue
+            cap.set(cv2.CAP_PROP_FRAME_WIDTH, w); cap.set(cv2.CAP_PROP_FRAME_HEIGHT, h)
+            for _ in range(int(cam.get("skip_frames", 20)) + 1):   # let exposure settle
+                ok, frame = cap.read()
+            cap.release()
+            if ok:
+                break
         if not ok:
             raise RuntimeError("webcam returned no picture (check camera.index in config.json)")
         if cam.get("rotate_degrees") in (90, 180, 270):
@@ -65,10 +70,12 @@ def ocr(cfg, name, image=None, debug=False):
     r = cfg["readings"][name]
     s = cfg["ssocr"]
     x, y, w, h = r["crop"]
-    if cfg.get("ocr", "auto") == "builtin" or not shutil.which("ssocr"):
-        from segment_reader import read_digits
+    if r.get("digit_boxes") or cfg.get("ocr", "auto") == "builtin" or not shutil.which("ssocr"):
+        from segment_reader import read_digits, read_cells
         dbg = os.path.join(DATA, "debug_" + name + ".png") if debug else None
         try:
+            if r.get("digit_boxes"):          # one box per digit: best for a fixed camera
+                return read_cells(image, r["digit_boxes"], r.get("level", 0.5), dbg)
             return read_digits(image, r["crop"], r.get("threshold"), r.get("invert", False), dbg, r.get("slant"))
         except Exception:
             return ""

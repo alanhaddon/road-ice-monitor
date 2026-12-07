@@ -29,10 +29,10 @@ def _binary(img, threshold, invert):
         p = hist / max(1, hist.sum())
         w = np.cumsum(p); mu = np.cumsum(p * np.arange(256)); mt = mu[-1]
         between = (mt * w - mu) ** 2 / np.maximum(w * (1 - w), 1e-9)
-        t = float(np.argmax(between))
+        t = float(np.argmax(between)) + 1        # bin t is the last "dark" level, so ink = g <= t
     else:
         t = g.min() + (g.max() - g.min()) * threshold / 100.0
-    ink = g <= t                                # dark segments on a light LCD
+    ink = g < t                                 # dark segments on a light LCD
     return ~ink if invert else ink
 
 
@@ -121,6 +121,68 @@ def read_digits(image_path, crop, threshold=None, invert=False, debug_path=None,
         text += _char(b[:, c0:c1 + 1], h)
     if debug_path:
         Image.fromarray((~b * 255).astype("uint8")).save(debug_path)
+    return text
+
+
+# --------------------------------------------------- fixed digit cells ---
+# For a camera that never moves: give one box per digit position
+# ("digit_boxes" in config.json). Each segment is sampled at its fixed place
+# in the box and called "on" if it is clearly darker than that box's own
+# background. This copes with uneven light and glare much better than
+# splitting the number into characters by empty columns.
+_WIN = {            # x0, x1, y0, y1 as fractions of the digit box
+    "a": (0.30, 0.70, 0.00, 0.10),
+    "b": (0.82, 1.00, 0.15, 0.40),
+    "c": (0.82, 1.00, 0.60, 0.85),
+    "d": (0.30, 0.70, 0.90, 1.00),
+    "e": (0.00, 0.18, 0.60, 0.85),
+    "f": (0.00, 0.18, 0.15, 0.40),
+    "g": (0.30, 0.70, 0.40, 0.60),
+}
+
+
+def _cell(g, level):
+    """g: grayscale array of one digit box. Returns the digit, '' if blank, '?' if unknown."""
+    H, W = g.shape
+    bg = np.percentile(g, 80)              # background level (robust to big dark digits like 8)
+    ink = np.percentile(g, 3)
+    # Blank position: nothing clearly dark. Unlit LCD segments still show as a
+    # faint "ghost" (a few tens of levels darker); a lit segment is near black,
+    # so require the darkest pixels to be under half the background brightness.
+    if bg - ink < max(12, 0.5 * bg):
+        return ""
+    cut = bg - (bg - ink) * level
+    seg = []
+    for k in "abcdefg":
+        x0, x1, y0, y1 = _WIN[k]
+        win = g[int(y0 * H):max(int(y1 * H), int(y0 * H) + 1), int(x0 * W):max(int(x1 * W), int(x0 * W) + 1)]
+        seg.append(int(np.percentile(win, 30) < cut))   # 30th pct: tolerant of a box a few px off
+    seg = tuple(seg)
+    if seg == (0, 0, 0, 0, 0, 0, 1):
+        return "-"
+    if seg in ((0, 1, 1, 0, 0, 0, 0), (0, 0, 0, 0, 1, 1, 0)):
+        return "1"
+    if not any(seg):
+        return ""
+    return SEGMENTS.get(seg, "?")
+
+
+def read_cells(image_path, boxes, level=0.5, debug_path=None):
+    """boxes: list of [x, y, w, h], one per digit position (left to right).
+    level: 0-1, how far from background toward ink a segment must be (0.5 = halfway)."""
+    im = ImageOps.grayscale(Image.open(image_path))
+    text, tiles = "", []
+    for x, y, w, h in boxes:
+        g = np.asarray(im.crop((x, y, x + w, y + h)), dtype=float)
+        text += _cell(g, level)
+        tiles.append(g)
+    if debug_path and tiles:
+        H = max(t.shape[0] for t in tiles)
+        canvas = np.full((H, sum(t.shape[1] + 6 for t in tiles)), 255, dtype="uint8")
+        x = 0
+        for t in tiles:
+            canvas[:t.shape[0], x:x + t.shape[1]] = t.astype("uint8"); x += t.shape[1] + 6
+        Image.fromarray(canvas).save(debug_path)
     return text
 
 
