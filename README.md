@@ -30,16 +30,15 @@ The model was trained on 10 real Mosinee winters with a simulated road surface. 
 
 ## 1. Wire the LEDs
 
-Each LED: GPIO pin → 220–330 Ω resistor → LED long leg (+). LED short leg (−) → GND.
+Each LED wires straight to the Pi's GPIO header with female-to-female jumpers. No breadboard is needed. Shut the Pi down and unplug it first.
 
-```
-Pi pin 11 (GPIO17) ──[220Ω]──►|── GND   GREEN
-Pi pin 13 (GPIO27) ──[220Ω]──►|── GND   YELLOW
-Pi pin 15 (GPIO22) ──[220Ω]──►|── GND   RED
-Pi pin 14 (GND)    ── breadboard ground rail
-```
+| LED | + leg (long) to | − leg (short) to |
+| --- | --- | --- |
+| Green | Pin 11 (GPIO17) | Pin 9 (GND) |
+| Yellow | Pin 13 (GPIO27) | Pin 14 (GND) |
+| Red | Pin 15 (GPIO22) | Pin 20 (GND) |
 
-Using the Freenove T-cobbler, the pins are labelled GPIO17, GPIO27 and GPIO22. To use other pins, change `leds` in `config.json`.
+Pin 1 is the corner pin nearest the SD card slot (odd pins on the inner row). A bare LED needs a 220–330 Ω resistor in line on one leg; LED modules with a built-in resistor plug in directly. To use other pins, change `leds` in `config.json`.
 
 ## 2. Set up the webcam and console
 
