@@ -150,9 +150,11 @@ def main():
         try:                                   # draw the boxes on the photo to check placement
             from PIL import Image, ImageDraw
             im = Image.open(SNAP).convert("RGB"); d = ImageDraw.Draw(im)
+            print("Photo size:", f"{im.width}x{im.height}", "(config expects", cfg["camera"]["resolution"] + ")")
             for name, rd in cfg["readings"].items():
-                x, y, w, h = rd["crop"]
-                d.rectangle([x, y, x + w, y + h], outline=(255, 0, 0), width=3)
+                for x, y, w, h in rd.get("digit_boxes") or [rd["crop"]]:
+                    d.rectangle([x, y, x + w, y + h], outline=(255, 0, 0), width=3)
+                x, y = (rd.get("digit_boxes") or [rd["crop"]])[0][:2]
                 d.text((x + 4, max(0, y - 14)), name, fill=(255, 0, 0))
             im.save(os.path.join(DATA, "boxes.jpg"))
             print("Boxes drawn on", os.path.join(DATA, "boxes.jpg"))
@@ -163,7 +165,7 @@ def main():
         print(f"{k:14s} {'FAILED' if v is None else round(v, 2)}")
     print("raw OCR text:", r["raw"])
     if a.test:
-        print("Debug images in", DATA, "(debug_<name>.png). Adjust crop boxes in config.json if needed.")
+        print("Debug images in", DATA, "(debug_<name>.png). If boxes.jpg shows the red boxes off the digits, redo digit_boxes in config.json.")
 
 
 if __name__ == "__main__":
