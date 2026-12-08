@@ -136,69 +136,180 @@ def read_console(cfg, last=None, debug=False):
     }
 
 
+def _scale_boxes(boxes, sx, sy, dx, dy, cx, cy):
+    """Stretch boxes about (cx, cy) by sx/sy, then shift by dx/dy."""
+    return [[cx + sx * (x - cx) + dx, cy + sy * (y - cy) + dy, sx * w, sy * h]
+            for x, y, w, h in boxes]
+
+
+def _center(boxes):
+    xs = [x + w / 2 for x, y, w, h in boxes]
+    ys = [y + h / 2 for x, y, w, h in boxes]
+    return sum(xs) / len(xs), sum(ys) / len(ys)
+
+
 def align(cfg, image=None, reach=240, save=False):
-    """Find the camera shift: slide every digit box by the same (dx, dy) and
-    keep the shift where the most readings come out as sensible numbers.
-    Fixes a camera that moved a little (not one that moved closer or farther)."""
+    """Find where the digits are now when the camera has moved: sideways, up/down,
+    or closer/farther (zoom 0.80-1.25x).
+    Step 1 slides and zooms all boxes together on a quarter-size photo, scored on
+    the big temperature and humidity digits only, and keeps the middle of the
+    fits where those read as sensible numbers.
+    Step 2 fine-tunes each reading on its own (its own shift and zoom, then a small
+    stretch), because a tilted camera doesn't move every number the same way and
+    the small pressure digits need a closer look."""
     import numpy as np
     from PIL import Image, ImageOps
     from segment_reader import _cell
-    g = np.asarray(ImageOps.grayscale(Image.open(image or SNAP)), dtype=float)
-    H, W = g.shape
+    im = ImageOps.grayscale(Image.open(image or SNAP))
+    full = np.asarray(im, dtype=float)
+    quarter = np.asarray(im.resize((im.width // 4, im.height // 4)), dtype=float)
     units = cfg.get("pressure_units", "inHg")
+    readings = {n: r for n, r in cfg["readings"].items() if r.get("digit_boxes")}
+    allb = [b for r in readings.values() for b in r["digit_boxes"]]
+    cx, cy = _center(allb)
 
-    def score(dx, dy):
-        total, texts = 0, {}
-        for name, r in cfg["readings"].items():
-            text = ""
-            for x, y, w, h in r.get("digit_boxes", []):
-                x, y = x + dx, y + dy
-                if x < 0 or y < 0 or x + w > W or y + h > H:
-                    return -999, {}
-                text += _cell(g[y:y + h, x:x + w], r.get("level", 0.5))
-            texts[name] = text
-            total += sum(c.isdigit() for c in text) - 3 * text.count("?")
-            v = None if "?" in text else to_number(text, name, units)
-            if v is not None and r["min"] <= v <= r["max"]:
-                total += 10
-        return total, texts
+    def read(g, f, name, boxes):
+        """Score one reading's boxes on image g (f = how much g was shrunk)."""
+        H, W = g.shape
+        r = readings[name]
+        text = ""
+        for x, y, w, h in boxes:
+            x0, y0, x1, y1 = int(round(x / f)), int(round(y / f)), int(round((x + w) / f)), int(round((y + h) / f))
+            if x0 < 0 or y0 < 0 or x1 > W or y1 > H or x1 - x0 < 3 or y1 - y0 < 6:
+                return -999, ""
+            text += _cell(g[y0:y1, x0:x1], r.get("level", 0.5))
+        sc = sum(c.isdigit() for c in text) - 3 * text.count("?")
+        v = None if "?" in text else to_number(text, name, units)
+        if v is not None and r["min"] <= v <= r["max"]:
+            sc += 10
+        return sc, text
 
-    best = (-1e9, 0, 0, {})
-    for dy in range(-reach, reach + 1, 10):         # coarse search
-        for dx in range(-reach, reach + 1, 10):
-            sc, t = score(dx, dy)
-            if sc > best[0]:
-                best = (sc, dx, dy, t)
-    _, bx, by, _ = best
-    for dy in range(by - 10, by + 11, 2):             # fine search around the best
-        for dx in range(bx - 10, bx + 11, 2):
-            sc, t = score(dx, dy)
-            if sc > best[0]:
-                best = (sc, dx, dy, t)
-    sc, dx, dy, texts = best
-    print(f"Best shift: right {dx} px, down {dy} px (score {sc})")
-    for name, text in texts.items():
-        print(f"  {name:14s} reads {text!r}")
+    def search(name, base, scales, shifts, f, g):
+        """All (score, boxes) for one reading over zoom x shift; returns best score and its fits."""
+        bx, by = _center(base)
+        top, fits = -1e9, []
+        for s in scales:
+            for dy in shifts:
+                for dx in shifts:
+                    b = _scale_boxes(base, s, s, dx, dy, bx, by)
+                    sc, _ = read(g, f, name, b)
+                    if sc > top:
+                        top, fits = sc, [(s, dx, dy, b)]
+                    elif sc == top:
+                        fits.append((s, dx, dy, b))
+        return top, fits
+
+    def middle(fits):
+        n = len(fits)
+        return [[sum(f[3][i][j] for f in fits) / n for j in range(4)] for i in range(len(fits[0][3]))]
+
+    # Step 1: one zoom + shift for everything, judged on the big digits.
+    print("Step 1: searching zoom and shift (about a minute on the Pi)...")
+    big = [n for n in readings if n != "pressure"] or list(readings)
+    scales = [round(0.80 + 0.05 * i, 2) for i in range(10)]
+    top, fits = -1e9, []
+    for s in scales:
+        for dy in range(-reach, reach + 1, 16):
+            for dx in range(-reach, reach + 1, 16):
+                sc = 0
+                for name in big:
+                    rs, _ = read(quarter, 4, name, _scale_boxes(readings[name]["digit_boxes"], s, s, dx, dy, cx, cy))
+                    sc += rs
+                if sc > top:
+                    top, fits = sc, [(s, dx, dy)]
+                elif sc == top:
+                    fits.append((s, dx, dy))
+    # Step 1b: the big digits read fine over a range of zooms, so pin the zoom
+    # down with the small pressure digits (far from the others), searching only
+    # zooms and shifts that keep the big digits reading.
+    small = [n for n in readings if n not in big]
+    if small and fits:
+        print(f"  big digits read at zoom {min(f[0] for f in fits):.2f}-{max(f[0] for f in fits):.2f}; checking pressure...")
+        top2, fits2 = -1e9, []
+        lo, hi = min(f[0] for f in fits) - 0.05, max(f[0] for f in fits) + 0.05
+        s = lo
+        while s <= hi + 1e-9:
+            near = [f for f in fits if abs(f[0] - s) <= 0.051]
+            if near:
+                xs = range(int(min(f[1] for f in near)) - 18, int(max(f[1] for f in near)) + 19, 6)
+                ys = range(int(min(f[2] for f in near)) - 18, int(max(f[2] for f in near)) + 19, 6)
+                for dy in ys:
+                    for dx in xs:
+                        sc = 0
+                        for name in small:
+                            rs, _ = read(full, 1, name, _scale_boxes(readings[name]["digit_boxes"], s, s, dx, dy, cx, cy))
+                            sc += rs
+                        if sc < top2:
+                            continue
+                        for name in big:
+                            rs, _ = read(quarter, 4, name, _scale_boxes(readings[name]["digit_boxes"], s, s, dx, dy, cx, cy))
+                            sc += rs
+                        if sc > top2:
+                            top2, fits2 = sc, [(s, dx, dy)]
+                        elif sc == top2:
+                            fits2.append((s, dx, dy))
+            s += 0.02
+        fits = fits2 or fits
+    s = sum(f[0] for f in fits) / len(fits)
+    dx = sum(f[1] for f in fits) / len(fits)
+    dy = sum(f[2] for f in fits) / len(fits)
+    print(f"  overall: zoom {s:.2f}x, right {dx:.0f} px, down {dy:.0f} px")
+
+    # Step 2: each reading on its own, then keep the middle of all equally good
+    # fits so the boxes sit centred on the digits, not at the edge of working.
+    print("Step 2: fine-tuning each reading...")
+    new = {}
+    for name, r in readings.items():
+        base = _scale_boxes(r["digit_boxes"], s, s, dx, dy, cx, cy)
+        wide = 24                                       # step 1 is already close
+        top, fits = search(name, base, [0.91, 0.94, 0.97, 1.0, 1.03, 1.06, 1.09],
+                           range(-wide, wide + 1, 4), 1, full)
+        coarse = middle(fits)
+        rs, _ = read(full, 1, name, coarse)
+        if rs < top:                                   # fits split in two groups: take one real fit
+            coarse = fits[len(fits) // 2][3]
+        rx, ry = _center(coarse)
+        top, fits = -1e9, []
+        for sx in (0.96, 0.98, 1.0, 1.02, 1.04):        # small stretch, each way separately
+            for sy in (0.96, 0.98, 1.0, 1.02, 1.04):
+                for ddy in range(-6, 7, 2):
+                    for ddx in range(-6, 7, 2):
+                        b = _scale_boxes(coarse, sx, sy, ddx, ddy, rx, ry)
+                        rs, _ = read(full, 1, name, b)
+                        if rs > top:
+                            top, fits = rs, [(0, 0, 0, b)]
+                        elif rs == top:
+                            fits.append((0, 0, 0, b))
+        mid = [[round(v) for v in b] for b in middle(fits)]
+        rs, text = read(full, 1, name, mid)
+        if rs < top:
+            mid = [[round(v) for v in b] for b in fits[len(fits) // 2][3]]
+            rs, text = read(full, 1, name, mid)
+        new[name] = mid
+        print(f"  {name:14s} reads {text!r}   boxes {mid}")
+
     if save:
         path = os.path.join(HERE, "config.json")
         shutil.copy(path, path + ".bak")
-        for r in cfg["readings"].values():
-            r["digit_boxes"] = [[x + dx, y + dy, w, h] for x, y, w, h in r.get("digit_boxes", [])]
-            x, y, w, h = r["crop"]
-            r["crop"] = [x + dx, y + dy, w, h]
+        for name, r in cfg["readings"].items():
+            if name in new:
+                r["digit_boxes"] = new[name]
+                xs = [b[0] for b in new[name]]; ys = [b[1] for b in new[name]]
+                xe = [b[0] + b[2] for b in new[name]]; ye = [b[1] + b[3] for b in new[name]]
+                r["crop"] = [min(xs) - 8, min(ys) - 8, max(xe) - min(xs) + 16, max(ye) - min(ys) + 16]
         with open(path, "w") as f:
             json.dump(cfg, f, indent=2)
-        print("Saved shifted boxes to config.json (old one kept as config.json.bak)")
+        print("Saved new boxes to config.json (old one kept as config.json.bak)")
     else:
-        print("Check the readings against the console. If they match, run again with --align --save.")
-    return dx, dy
+        print("Check the readings against the console. If they match, run again with --align --no-photo --save.")
+    return new
 
 
 def main():
     ap = argparse.ArgumentParser(description="Read the La Crosse console with the webcam.")
     ap.add_argument("--snapshot", action="store_true", help="just save data/snapshot.jpg for calibration")
     ap.add_argument("--test", action="store_true", help="read once and print, with debug images")
-    ap.add_argument("--align", action="store_true", help="camera moved a little: find the shift that lines the boxes up")
+    ap.add_argument("--align", action="store_true", help="camera moved: find the shift and zoom that line the boxes up")
     ap.add_argument("--save", action="store_true", help="with --align: write the shifted boxes to config.json")
     ap.add_argument("--no-photo", action="store_true", help="with --align: use the existing data/snapshot.jpg")
     a = ap.parse_args()
