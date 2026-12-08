@@ -72,6 +72,15 @@ It prints the three numbers and saves `data/boxes.jpg` (boxes drawn in red) and 
 
 **If a number is wrong or FAILED** (the camera moved, or the Pi's picture is framed differently):
 
+First try the automatic fix. It slides all the boxes together until the numbers read sensibly (takes about a minute on the Pi):
+
+```bash
+python3 console_reader.py --align           # shows the shift and what it reads
+python3 console_reader.py --align --no-photo --save   # if those match the console, save it
+```
+
+It fixes a camera that shifted sideways or up and down, not one that moved closer or farther. If it still reads wrong, redo the boxes by hand:
+
 1. `python3 console_reader.py --snapshot` and open `data/snapshot.jpg` (double-click it in the file manager; GIMP shows the cursor's x,y at the bottom).
 2. For each digit position, note a box `[x, y, width, height]` around that one digit, tight to its segments. List them left to right in `digit_boxes`. For temperature, the first box is the small minus bar to the left of the digits.
 3. Run `python3 console_reader.py --test` again and look at `data/boxes.jpg`.

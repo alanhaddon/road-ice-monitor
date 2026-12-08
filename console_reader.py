@@ -136,14 +136,80 @@ def read_console(cfg, last=None, debug=False):
     }
 
 
+def align(cfg, image=None, reach=240, save=False):
+    """Find the camera shift: slide every digit box by the same (dx, dy) and
+    keep the shift where the most readings come out as sensible numbers.
+    Fixes a camera that moved a little (not one that moved closer or farther)."""
+    import numpy as np
+    from PIL import Image, ImageOps
+    from segment_reader import _cell
+    g = np.asarray(ImageOps.grayscale(Image.open(image or SNAP)), dtype=float)
+    H, W = g.shape
+    units = cfg.get("pressure_units", "inHg")
+
+    def score(dx, dy):
+        total, texts = 0, {}
+        for name, r in cfg["readings"].items():
+            text = ""
+            for x, y, w, h in r.get("digit_boxes", []):
+                x, y = x + dx, y + dy
+                if x < 0 or y < 0 or x + w > W or y + h > H:
+                    return -999, {}
+                text += _cell(g[y:y + h, x:x + w], r.get("level", 0.5))
+            texts[name] = text
+            total += sum(c.isdigit() for c in text) - 3 * text.count("?")
+            v = None if "?" in text else to_number(text, name, units)
+            if v is not None and r["min"] <= v <= r["max"]:
+                total += 10
+        return total, texts
+
+    best = (-1e9, 0, 0, {})
+    for dy in range(-reach, reach + 1, 10):         # coarse search
+        for dx in range(-reach, reach + 1, 10):
+            sc, t = score(dx, dy)
+            if sc > best[0]:
+                best = (sc, dx, dy, t)
+    _, bx, by, _ = best
+    for dy in range(by - 10, by + 11, 2):             # fine search around the best
+        for dx in range(bx - 10, bx + 11, 2):
+            sc, t = score(dx, dy)
+            if sc > best[0]:
+                best = (sc, dx, dy, t)
+    sc, dx, dy, texts = best
+    print(f"Best shift: right {dx} px, down {dy} px (score {sc})")
+    for name, text in texts.items():
+        print(f"  {name:14s} reads {text!r}")
+    if save:
+        path = os.path.join(HERE, "config.json")
+        shutil.copy(path, path + ".bak")
+        for r in cfg["readings"].values():
+            r["digit_boxes"] = [[x + dx, y + dy, w, h] for x, y, w, h in r.get("digit_boxes", [])]
+            x, y, w, h = r["crop"]
+            r["crop"] = [x + dx, y + dy, w, h]
+        with open(path, "w") as f:
+            json.dump(cfg, f, indent=2)
+        print("Saved shifted boxes to config.json (old one kept as config.json.bak)")
+    else:
+        print("Check the readings against the console. If they match, run again with --align --save.")
+    return dx, dy
+
+
 def main():
     ap = argparse.ArgumentParser(description="Read the La Crosse console with the webcam.")
     ap.add_argument("--snapshot", action="store_true", help="just save data/snapshot.jpg for calibration")
     ap.add_argument("--test", action="store_true", help="read once and print, with debug images")
+    ap.add_argument("--align", action="store_true", help="camera moved a little: find the shift that lines the boxes up")
+    ap.add_argument("--save", action="store_true", help="with --align: write the shifted boxes to config.json")
+    ap.add_argument("--no-photo", action="store_true", help="with --align: use the existing data/snapshot.jpg")
     a = ap.parse_args()
     cfg = load_config()
     if a.snapshot:
         print("Saved", take_photo(cfg))
+        return
+    if a.align:
+        if not a.no_photo:
+            take_photo(cfg)
+        align(cfg, save=a.save)
         return
     r = read_console(cfg, debug=a.test)
     if a.test:
