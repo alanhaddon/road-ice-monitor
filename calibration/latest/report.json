@@ -1,0 +1,90 @@
+{
+  "time": "2026-12-08T20:24:05",
+  "reason": "manual",
+  "note_from_user": "28 76 29.91",
+  "pi_commit": "8ff64ff",
+  "reading_with_current_boxes": {
+    "air_temp_f": null,
+    "humidity_pct": null,
+    "dew_point_f": null,
+    "pressure_inhg": null,
+    "raw": {
+      "air_temp_f": "??",
+      "humidity_pct": "??",
+      "pressure": "???"
+    }
+  },
+  "align_suggested_boxes": {
+    "air_temp_f": [
+      [
+        1102,
+        338,
+        32,
+        106
+      ],
+      [
+        1200,
+        223,
+        183,
+        347
+      ],
+      [
+        1389,
+        223,
+        200,
+        347
+      ]
+    ],
+    "humidity_pct": [
+      [
+        1250,
+        614,
+        152,
+        276
+      ],
+      [
+        1410,
+        616,
+        156,
+        274
+      ]
+    ],
+    "pressure": [
+      [
+        365,
+        745,
+        45,
+        85
+      ],
+      [
+        420,
+        745,
+        44,
+        85
+      ],
+      [
+        484,
+        746,
+        45,
+        83
+      ],
+      [
+        540,
+        746,
+        46,
+        83
+      ]
+    ]
+  },
+  "reading_with_align_boxes": {
+    "air_temp_f": 38.0,
+    "humidity_pct": 76.0,
+    "dew_point_f": 31.108815399966716,
+    "pressure_inhg": 31.0,
+    "raw": {
+      "air_temp_f": "38",
+      "humidity_pct": "76",
+      "pressure": "31"
+    }
+  }
+}
