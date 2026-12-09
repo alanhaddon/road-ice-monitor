@@ -115,15 +115,16 @@ def dew_point_f(t_f, rh):
     return 243.04 * g / (17.625 - g) * 1.8 + 32
 
 
-def read_console(cfg, last=None, debug=False, photo=True):
+def read_console(cfg, last=None, debug=False, photo=True, image=None):
     """Photo + OCR. Returns dict with air_temp_f, humidity_pct, dew_point_f,
     pressure_inhg (any can be None if it failed a sanity check) and raw text.
     photo=False reads the existing data/snapshot.jpg instead of taking a new one."""
+    image = image or SNAP
     if photo:
-        take_photo(cfg)
+        take_photo(cfg, image)
     vals, raw = {}, {}
     for name, r in cfg["readings"].items():
-        raw[name] = ocr(cfg, name, debug=debug)
+        raw[name] = ocr(cfg, name, image=image, debug=debug)
         v = to_number(raw[name], name, cfg.get("pressure_units", "inHg"))
         ok = v is not None and r["min"] <= v <= r["max"]
         prev = (last or {}).get("pressure_inhg" if name == "pressure" else name)

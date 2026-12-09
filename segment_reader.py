@@ -141,6 +141,10 @@ _WIN = {            # x0, x1, y0, y1 as fractions of the digit box
 }
 
 
+BLANK = 0.4   # lit segments must be this much darker than the background (fraction of it);
+              # unlit "ghost" segments are fainter. 0.5 missed pressure digits in daylight glare.
+
+
 def _cell(g, level):
     """g: grayscale array of one digit box. Returns the digit, '' if blank, '?' if unknown."""
     H, W = g.shape
@@ -148,8 +152,8 @@ def _cell(g, level):
     ink = np.percentile(g, 3)
     # Blank position: nothing clearly dark. Unlit LCD segments still show as a
     # faint "ghost" (a few tens of levels darker); a lit segment is near black,
-    # so require the darkest pixels to be under half the background brightness.
-    if bg - ink < max(12, 0.5 * bg):
+    # so require the darkest pixels to be well under the background (BLANK).
+    if bg - ink < max(12, BLANK * bg):
         return ""
     seg = []
     for k in "abcdefg":

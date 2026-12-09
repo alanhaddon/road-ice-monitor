@@ -30,6 +30,7 @@ DATA = os.path.join(HERE, "data")
 LOGF = os.path.join(DATA, "calibration.log")
 FLAG = os.path.join(DATA, "needs_calibration")
 STATE = os.path.join(DATA, "calibration_state.json")
+SNAP = os.path.join(DATA, "calib_snapshot.jpg")   # own photo: the monitor overwrites data/snapshot.jpg
 TOKEN_FILE = os.path.expanduser("~/.config/road-ice-monitor/token")
 MAX_AUTO_UPLOADS_PER_DAY = 3
 
@@ -83,6 +84,14 @@ def save_state(s):
         json.dump(s, f, indent=1)
 
 
+def tail(path, n):
+    try:
+        with open(path) as f:
+            return f.readlines()[-n:]
+    except OSError:
+        return []
+
+
 def all_good(r):
     return all(r.get(k) is not None for k in ("air_temp_f", "humidity_pct", "pressure_inhg"))
 
@@ -96,14 +105,14 @@ def summary(r):
 def upload(note="", reason="manual"):
     cfg, repo, branch, pr = settings()
     log("upload:", reason)
-    reading = C.read_console(cfg, debug=True)                   # new photo + read
-    C.draw_boxes(cfg)
+    reading = C.read_console(cfg, debug=True, image=SNAP)       # new photo + read
+    C.draw_boxes(cfg, image=SNAP)
     try:
-        new = C.align(cfg, image=C.SNAP)                         # what align would do (not saved)
+        new = C.align(cfg, image=SNAP)                         # what align would do (not saved)
         trial = json.loads(json.dumps(cfg))
         for n, b in new.items():
             trial["readings"][n]["digit_boxes"] = b
-        aligned = C.read_console(trial, photo=False)
+        aligned = C.read_console(trial, photo=False, image=SNAP)
     except Exception as e:
         new, aligned = {}, {"error": str(e)}
     report = {
@@ -114,9 +123,11 @@ def upload(note="", reason="manual"):
         "reading_with_current_boxes": reading,
         "align_suggested_boxes": new,
         "reading_with_align_boxes": aligned,
+        "monitor_flag": open(FLAG).read() if os.path.exists(FLAG) else "",
+        "recent_forecasts": tail(os.path.join(DATA, "forecasts.csv"), 15),
     }
     files = {
-        "calibration/latest/snapshot.jpg": C.SNAP,
+        "calibration/latest/snapshot.jpg": SNAP,
         "calibration/latest/boxes.jpg": os.path.join(DATA, "boxes.jpg"),
         "calibration/latest/config.json": os.path.join(HERE, "config.json"),
     }
@@ -199,7 +210,7 @@ def check():
         return
     cfg = C.load_config()
     try:
-        r = C.read_console(cfg)
+        r = C.read_console(cfg, image=SNAP)
     except Exception as e:                         # e.g. camera busy with the monitor's photo
         log("camera/read error, will retry next time:", e)
         return
@@ -208,11 +219,11 @@ def check():
         if flagged:
             os.remove(FLAG)
         return
-    new = C.align(cfg, image=C.SNAP)
+    new = C.align(cfg, image=SNAP)
     trial = json.loads(json.dumps(cfg))
     for n, b in new.items():
         trial["readings"][n]["digit_boxes"] = b
-    a = C.read_console(trial, photo=False)
+    a = C.read_console(trial, photo=False, image=SNAP)
     log("align ->", summary(a))
     if all_good(a):
         path = os.path.join(HERE, "config.json")
