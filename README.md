@@ -109,7 +109,7 @@ python3 calibrate.py status          # what the loop has done
 
 One-time setup:
 
-1. Make a GitHub token: github.com → Settings → Developer settings → Fine-grained tokens → Generate. Repository access: only `road-ice-monitor`. Permissions: **Contents: Read and write** and **Pull requests: Read and write**.
+1. Make a GitHub token: github.com → Settings → Developer settings → Fine-grained tokens → Generate. Repository access: only `road-ice-monitor`. Permissions: **Contents**, **Pull requests** and **Issues**, each **Read and write**.
 2. On the Pi:
    ```bash
    mkdir -p ~/.config/road-ice-monitor

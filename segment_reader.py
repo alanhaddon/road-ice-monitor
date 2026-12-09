@@ -151,11 +151,17 @@ def _cell(g, level):
     # so require the darkest pixels to be under half the background brightness.
     if bg - ink < max(12, 0.5 * bg):
         return ""
-    cut = bg - (bg - ink) * level
     seg = []
     for k in "abcdefg":
         x0, x1, y0, y1 = _WIN[k]
         win = g[int(y0 * H):max(int(y1 * H), int(y0 * H) + 1), int(x0 * W):max(int(x1 * W), int(x0 * W) + 1)]
+        # Background measured near this segment, not over the whole box, so a
+        # lamp on one side (bright left, dark right) doesn't make the dark side
+        # look "on". The box-wide background is the upper limit.
+        near = g[max(0, int((y0 - 0.2) * H)):int((y1 + 0.2) * H) + 1,
+                 max(0, int((x0 - 0.2) * W)):int((x1 + 0.2) * W) + 1]
+        bk = min(bg, np.percentile(near, 80))
+        cut = bk - (bk - ink) * level
         seg.append(int(np.percentile(win, 30) < cut))   # 30th pct: tolerant of a box a few px off
     seg = tuple(seg)
     if seg == (0, 0, 0, 0, 0, 0, 1):

@@ -157,8 +157,12 @@ def upload(note="", reason="manual"):
             data=json.dumps({"body": body}).encode(), method="POST",
             headers={"Authorization": f"Bearer {token()}", "Accept": "application/vnd.github+json",
                      "User-Agent": "road-ice-monitor-pi"})
-        urllib.request.urlopen(req, timeout=60).read()
-        log("posted comment on PR", pr)
+        try:
+            urllib.request.urlopen(req, timeout=60).read()
+            log("posted comment on PR", pr)
+        except Exception as e:
+            log(f"photo uploaded, but the comment on PR {pr} failed ({e}). The token needs "
+                "'Pull requests: Read and write' (and 'Issues: Read and write'). Tell Claude in the chat instead.")
     s = state(); s["uploads"].append(time.time()); s["last_upload_sha"] = sha; save_state(s)
     print("\nUploaded. Claude will fix the boxes and push to main; the timer pulls the fix within 10 minutes.")
 

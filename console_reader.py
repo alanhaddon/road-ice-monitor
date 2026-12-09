@@ -104,6 +104,8 @@ def to_number(text, name, units):
             v = v / 33.8639
         elif v > 100:                 # decimal point not seen: 3012 -> 30.12
             v = v / 100
+        elif "." not in t:            # "31" = only part of the number was read
+            return None
     return v
 
 
