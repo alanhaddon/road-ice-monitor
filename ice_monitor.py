@@ -208,7 +208,16 @@ def main():
     from console_reader import read_console           # ------- live mode
     fails, last_reading, prev_icon = 0, None, ""
     lights.show("warmup")
+    cfg_path = os.path.join(HERE, "config.json")
+    cfg_mtime = os.path.getmtime(cfg_path)
+    flag = os.path.join(DATA, "needs_calibration")
     while True:
+        if os.path.getmtime(cfg_path) != cfg_mtime:   # new boxes from calibrate.py / git pull
+            try:
+                cfg = json.load(open(cfg_path)); cfg_mtime = os.path.getmtime(cfg_path)
+                print("config.json changed: reloaded", flush=True)
+            except Exception as e:
+                print("config.json changed but can't be read yet:", e, flush=True)
         now = datetime.now().replace(second=0, microsecond=0)
         now -= timedelta(minutes=now.minute % 5)
         try:
@@ -218,6 +227,11 @@ def main():
             reading = {}
         good = reading.get("air_temp_f") is not None and reading.get("humidity_pct") is not None
         fails = 0 if good else fails + 1
+        if fails == 3:                                 # ask calibrate.py (timer) to fix the boxes
+            with open(flag, "w") as f:
+                f.write(f"{now:%Y-%m-%d %H:%M} reading failed 3 times: {reading.get('raw')}\n")
+        if fails == 3:                                 # ask calibrate.py (timer) to fix the boxes
+            open(flag, "w").write(f"{now:%Y-%m-%d %H:%M} reading failed 3 times: {reading.get('raw')}\n")
         rows = recent_rows(read_csv(LOG), now)
         if good:
             last_reading = reading

@@ -92,6 +92,35 @@ Readings outside sensible ranges, or that jump too much in 5 minutes, are thrown
 
 **Testing on a Windows PC first:** `pip install opencv-python`, set the camera `"index"` (the onn webcam was 1 on Alan's laptop), and run the same commands with `python` instead of `python3`.
 
+### Automatic calibration (Pi ↔ GitHub ↔ Claude)
+
+If the camera gets bumped, the Pi can send Claude what it sees and pull the fix by itself:
+
+1. `ice_monitor.py` marks `data/needs_calibration` after 3 failed readings in a row.
+2. Every 10 minutes the `ice-calibrate` timer runs `calibrate.py check`. It pulls any new commits on `main`, re-reads the console, and tries `--align`. If all three numbers then read fine, it saves the new boxes. The monitor picks up the new `config.json` without a restart.
+3. If they still read wrong, it uploads the photo, boxes, readings and align result to the `calibration` branch (`calibration/latest/`) and comments on the "Calibration inbox" pull request. That wakes Claude, who works out new boxes and pushes `config.json` to `main`. Step 2 pulls it within 10 minutes. It uploads at most 3 times a day.
+
+You can also send one by hand, which is better because you can say what the console shows:
+
+```bash
+python3 calibrate.py upload --note "31 68 29.85"
+python3 calibrate.py status          # what the loop has done
+```
+
+One-time setup:
+
+1. Make a GitHub token: github.com → Settings → Developer settings → Fine-grained tokens → Generate. Repository access: only `road-ice-monitor`. Permissions: **Contents: Read and write** and **Pull requests: Read and write**.
+2. On the Pi:
+   ```bash
+   mkdir -p ~/.config/road-ice-monitor
+   nano ~/.config/road-ice-monitor/token      # paste the token, save
+   chmod 600 ~/.config/road-ice-monitor/token
+   bash install.sh                            # installs the timer
+   sudo systemctl enable --now ice-calibrate.timer
+   ```
+
+The repository is public, so uploaded photos of the console can be seen by anyone.
+
 ## 5. Run it
 
 ```bash

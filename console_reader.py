@@ -113,10 +113,12 @@ def dew_point_f(t_f, rh):
     return 243.04 * g / (17.625 - g) * 1.8 + 32
 
 
-def read_console(cfg, last=None, debug=False):
+def read_console(cfg, last=None, debug=False, photo=True):
     """Photo + OCR. Returns dict with air_temp_f, humidity_pct, dew_point_f,
-    pressure_inhg (any can be None if it failed a sanity check) and raw text."""
-    take_photo(cfg)
+    pressure_inhg (any can be None if it failed a sanity check) and raw text.
+    photo=False reads the existing data/snapshot.jpg instead of taking a new one."""
+    if photo:
+        take_photo(cfg)
     vals, raw = {}, {}
     for name, r in cfg["readings"].items():
         raw[name] = ocr(cfg, name, debug=debug)
@@ -134,6 +136,19 @@ def read_console(cfg, last=None, debug=False):
         "pressure_inhg": vals.get("pressure"),
         "raw": raw,
     }
+
+
+def draw_boxes(cfg, image=None, out=None):
+    """Draw every digit box in red on the photo -> data/boxes.jpg. Returns the photo size."""
+    from PIL import Image, ImageDraw
+    im = Image.open(image or SNAP).convert("RGB"); d = ImageDraw.Draw(im)
+    for name, rd in cfg["readings"].items():
+        for x, y, w, h in rd.get("digit_boxes") or [rd["crop"]]:
+            d.rectangle([x, y, x + w, y + h], outline=(255, 0, 0), width=3)
+        x, y = (rd.get("digit_boxes") or [rd["crop"]])[0][:2]
+        d.text((x + 4, max(0, y - 14)), name, fill=(255, 0, 0))
+    im.save(out or os.path.join(DATA, "boxes.jpg"))
+    return f"{im.width}x{im.height}"
 
 
 def _scale_boxes(boxes, sx, sy, dx, dy, cx, cy):
@@ -325,15 +340,8 @@ def main():
     r = read_console(cfg, debug=a.test)
     if a.test:
         try:                                   # draw the boxes on the photo to check placement
-            from PIL import Image, ImageDraw
-            im = Image.open(SNAP).convert("RGB"); d = ImageDraw.Draw(im)
-            print("Photo size:", f"{im.width}x{im.height}", "(config expects", cfg["camera"]["resolution"] + ")")
-            for name, rd in cfg["readings"].items():
-                for x, y, w, h in rd.get("digit_boxes") or [rd["crop"]]:
-                    d.rectangle([x, y, x + w, y + h], outline=(255, 0, 0), width=3)
-                x, y = (rd.get("digit_boxes") or [rd["crop"]])[0][:2]
-                d.text((x + 4, max(0, y - 14)), name, fill=(255, 0, 0))
-            im.save(os.path.join(DATA, "boxes.jpg"))
+            size = draw_boxes(cfg)
+            print("Photo size:", size, "(config expects", cfg["camera"]["resolution"] + ")")
             print("Boxes drawn on", os.path.join(DATA, "boxes.jpg"))
         except Exception as e:
             print("(could not draw boxes:", e, ")")

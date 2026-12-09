@@ -1,0 +1,9 @@
+[Unit]
+Description=Road Ice Monitor calibration check (pull fixes, re-check, align, upload)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=__USER__
+WorkingDirectory=__DIR__
+ExecStart=/usr/bin/python3 __DIR__/calibrate.py check

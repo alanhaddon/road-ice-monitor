@@ -129,5 +129,10 @@
     "red": 22
   },
   "interval_minutes": 5,
-  "road_check_valid_hours": 24
+  "road_check_valid_hours": 24,
+  "calibration": {
+    "repo": "alanhaddon/road-ice-monitor",
+    "branch": "calibration",
+    "inbox_pr": 2
+  }
 }
