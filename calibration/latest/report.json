@@ -1,90 +1,90 @@
 {
-  "time": "2026-12-08T20:37:57",
-  "reason": "manual",
-  "note_from_user": "29 77 29.98",
+  "time": "2026-12-09T12:37:09",
+  "reason": "readings still wrong after 3 failed readings",
+  "note_from_user": "",
   "pi_commit": "9d20f40",
   "reading_with_current_boxes": {
-    "air_temp_f": 29.0,
-    "humidity_pct": 77.0,
-    "dew_point_f": 22.69417664760389,
-    "pressure_inhg": 29.88,
+    "air_temp_f": 48.0,
+    "humidity_pct": 53.0,
+    "dew_point_f": 31.6773238372842,
+    "pressure_inhg": 29.73,
     "raw": {
-      "air_temp_f": "29",
-      "humidity_pct": "77",
-      "pressure": "2988"
+      "air_temp_f": "48",
+      "humidity_pct": "53",
+      "pressure": "2973"
     }
   },
   "align_suggested_boxes": {
     "air_temp_f": [
       [
         1049,
-        327,
+        330,
         33,
-        110
+        109
       ],
       [
         1145,
-        215,
-        209,
-        370
+        218,
+        208,
+        369
       ],
       [
-        1359,
-        215,
+        1357,
+        218,
         217,
-        370
+        369
       ]
     ],
     "humidity_pct": [
       [
-        1248,
-        630,
-        146,
-        268
+        1242,
+        629,
+        149,
+        274
       ],
       [
-        1396,
-        630,
-        161,
-        268
+        1394,
+        629,
+        164,
+        274
       ]
     ],
     "pressure": [
       [
         264,
-        810,
-        49,
+        809,
+        48,
         86
       ],
       [
         317,
-        810,
+        809,
         50,
         86
       ],
       [
         382,
-        810,
+        809,
         50,
         86
       ],
       [
-        439,
-        810,
+        438,
+        809,
         52,
         86
       ]
     ]
   },
   "reading_with_align_boxes": {
-    "air_temp_f": 29.0,
-    "humidity_pct": 77.0,
-    "dew_point_f": 22.69417664760389,
-    "pressure_inhg": 29.88,
+    "air_temp_f": 48.0,
+    "humidity_pct": 54.0,
+    "dew_point_f": 32.14109056895963,
+    "pressure_inhg": null,
     "raw": {
-      "air_temp_f": "29",
-      "humidity_pct": "77",
-      "pressure": "2988"
+      "air_temp_f": "48",
+      "humidity_pct": "54",
+      "pressure": "0"
     }
   }
 }
