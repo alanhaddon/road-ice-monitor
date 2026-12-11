@@ -1,0 +1,138 @@
+{
+  "camera": {
+    "method": "auto",
+    "device": "/dev/video0",
+    "index": 1,
+    "resolution": "1920x1080",
+    "skip_frames": 20,
+    "rotate_degrees": 0
+  },
+  "readings": {
+    "air_temp_f": {
+      "crop": [
+        1046,
+        199,
+        554,
+        394
+      ],
+      "digits": "-1",
+      "min": -40,
+      "max": 70,
+      "max_jump": 8,
+      "digit_boxes": [
+        [
+          1053,
+          329,
+          33,
+          110
+        ],
+        [
+          1149,
+          216,
+          209,
+          370
+        ],
+        [
+          1363,
+          216,
+          218,
+          370
+        ]
+      ],
+      "level": 0.5
+    },
+    "humidity_pct": {
+      "crop": [
+        1244,
+        616,
+        329,
+        288
+      ],
+      "digits": "-1",
+      "min": 5,
+      "max": 100,
+      "max_jump": 25,
+      "digit_boxes": [
+        [
+          1243,
+          630,
+          149,
+          273
+        ],
+        [
+          1394,
+          630,
+          164,
+          273
+        ]
+      ],
+      "level": 0.5
+    },
+    "pressure": {
+      "crop": [
+        252,
+        800,
+        250,
+        106
+      ],
+      "digits": "-1",
+      "min": 27,
+      "max": 32,
+      "max_jump": 0.15,
+      "digit_boxes": [
+        [
+          263,
+          810,
+          49,
+          88
+        ],
+        [
+          317,
+          810,
+          51,
+          88
+        ],
+        [
+          384,
+          810,
+          51,
+          88
+        ],
+        [
+          438,
+          810,
+          52,
+          88
+        ]
+      ],
+      "level": 0.4
+    }
+  },
+  "pressure_units": "inHg",
+  "ocr": "auto",
+  "ssocr": {
+    "threshold": 50,
+    "extra": [
+      "-T",
+      "-c",
+      "decimal",
+      "-i",
+      "2"
+    ],
+    "commands": [
+      "remove_isolated"
+    ]
+  },
+  "leds": {
+    "green": 17,
+    "yellow": 27,
+    "red": 22
+  },
+  "interval_minutes": 5,
+  "road_check_valid_hours": 24,
+  "calibration": {
+    "repo": "alanhaddon/road-ice-monitor",
+    "branch": "calibration",
+    "inbox_pr": 2
+  }
+}
