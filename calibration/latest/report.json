@@ -1,90 +1,108 @@
 {
-  "time": "2026-12-09T12:37:09",
+  "time": "2026-12-10T19:50:00",
   "reason": "readings still wrong after 3 failed readings",
   "note_from_user": "",
-  "pi_commit": "9d20f40",
+  "pi_commit": "9c62bc7",
   "reading_with_current_boxes": {
-    "air_temp_f": 48.0,
-    "humidity_pct": 53.0,
-    "dew_point_f": 31.6773238372842,
-    "pressure_inhg": 29.73,
+    "air_temp_f": 31.0,
+    "humidity_pct": null,
+    "dew_point_f": null,
+    "pressure_inhg": null,
     "raw": {
-      "air_temp_f": "48",
-      "humidity_pct": "53",
-      "pressure": "2973"
+      "air_temp_f": "31",
+      "humidity_pct": "??",
+      "pressure": "?2?"
     }
   },
   "align_suggested_boxes": {
     "air_temp_f": [
       [
-        1049,
-        330,
-        33,
-        109
+        1234,
+        262,
+        32,
+        107
       ],
       [
-        1145,
-        218,
-        208,
-        369
+        1328,
+        152,
+        205,
+        360
       ],
       [
-        1357,
-        218,
-        217,
-        369
+        1538,
+        152,
+        214,
+        360
       ]
     ],
     "humidity_pct": [
       [
-        1242,
-        629,
-        149,
-        274
+        1411,
+        559,
+        141,
+        256
       ],
       [
-        1394,
-        629,
-        164,
-        274
+        1554,
+        559,
+        155,
+        256
       ]
     ],
     "pressure": [
       [
-        264,
-        809,
+        474,
+        735,
+        46,
+        83
+      ],
+      [
+        525,
+        735,
         48,
-        86
+        83
       ],
       [
-        317,
-        809,
-        50,
-        86
+        588,
+        735,
+        48,
+        83
       ],
       [
-        382,
-        809,
-        50,
-        86
-      ],
-      [
-        438,
-        809,
-        52,
-        86
+        639,
+        735,
+        49,
+        83
       ]
     ]
   },
   "reading_with_align_boxes": {
-    "air_temp_f": 48.0,
-    "humidity_pct": 54.0,
-    "dew_point_f": 32.14109056895963,
+    "air_temp_f": 11.0,
+    "humidity_pct": 11.0,
+    "dew_point_f": -33.36410578262843,
     "pressure_inhg": null,
     "raw": {
-      "air_temp_f": "48",
-      "humidity_pct": "54",
-      "pressure": "0"
+      "air_temp_f": "11",
+      "humidity_pct": "11",
+      "pressure": ""
     }
-  }
+  },
+  "monitor_flag": "2026-12-10 19:30 reading failed 3 times: {'air_temp_f': '3?', 'humidity_pct': '??', 'pressure': '????'}\n",
+  "recent_forecasts": [
+    "2026-12-10 16:35,green,0.031,ice_model,35.0,61.0,29.7\n",
+    "2026-12-10 16:40,green,0.031,ice_model,35.0,60.0,29.7\n",
+    "2026-12-10 16:45,green,0.031,ice_model,35.0,61.0,29.7\n",
+    "2026-12-10 16:50,green,0.038,ice_model,34.0,61.0,29.7\n",
+    "2026-12-10 16:55,green,0.036,ice_model,34.0,60.0,29.7\n",
+    "2026-12-10 17:00,green,0.035,ice_model,34.0,60.0,29.7\n",
+    "2026-12-10 17:05,green,0.035,ice_model,34.0,61.0,29.7\n",
+    "2026-12-10 17:10,green,0.037,ice_model,34.0,62.0,29.73\n",
+    "2026-12-10 17:10,green,0.037,ice_model,34.0,62.0,29.73\n",
+    "2026-12-10 19:20,green,0.037,ice_model,,,\n",
+    "2026-12-10 19:25,green,0.037,ice_model,,,\n",
+    "2026-12-10 19:30,error,0.038,ice_model,,,\n",
+    "2026-12-10 19:35,error,0.038,ice_model,,,\n",
+    "2026-12-10 19:40,error,0.038,ice_model,31.0,,\n",
+    "2026-12-10 19:45,error,0.038,ice_model,,,\n"
+  ]
 }
